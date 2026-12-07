@@ -17228,6 +17228,67 @@ function TelifOzetiKutu({ book }) {
   );
 }
 
+// ============ ALYA Telefon Eşleştirme Önerileri (30 Kas 2026, pano KY3) ============
+// ALYA, sözleşmeli yazarların telefonunu gönderir. E-postası birebir tutanlar kendiliğinden işlenir; tutmayanlar
+// burada ÖNERİ olur (18 Kas kararı: ad benzerliğiyle otomatik eşleştirme yok). Yönetici tek tıkla onaylar ya da geçer.
+function AlyaTelefonOnerileri({ authFetch, flash }) {
+  const [veri, setVeri] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [acik, setAcik] = useState(true);
+  const yukle = async () => {
+    try {
+      const r = await authFetch("/api/admin/alya-telefon-onerileri");
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) setVeri(d);
+    } catch { /* öneri kutusu sessizce gizli kalır */ }
+  };
+  useEffect(() => { yukle(); }, []);
+  const gonder = async (yol, govde) => {
+    setBusy(true);
+    try {
+      const r = await authFetch(`/api/admin/alya-telefon-onerileri/${yol}`, { method: "POST", body: JSON.stringify(govde || {}) });
+      const d = await r.json().catch(() => ({}));
+      const ok = r.ok && d.ok;
+      flash(ok, ok ? (d.mesaj || "Tamam.") : (d.error || "İşlem yapılamadı."));
+      if (ok) await yukle();
+    } catch { flash(false, "Sunucuya bağlanılamadı."); }
+    finally { setBusy(false); }
+  };
+  if (!veri || !veri.toplam) return null;
+  const tel = (t) => { const s = String(t || ""); return s.length === 10 ? `0${s.slice(0, 3)} ${s.slice(3, 6)} ${s.slice(6, 8)} ${s.slice(8)}` : s; };
+  return (
+    <div style={{ border: `1px solid ${THEME.warn}`, background: THEME.warnBg, borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 13.5, color: THEME.textLight, fontWeight: 700 }}>ALYA telefon eşleştirme önerileri ({veri.toplam})</div>
+        <Btn small variant="ghost" onClick={() => setAcik(!acik)}>{acik ? "Gizle" : "Göster"}</Btn>
+      </div>
+      <div style={{ fontSize: 11.5, color: THEME.textMuted, marginTop: 4, lineHeight: 1.5 }}>
+        ALYA'daki bu kişilerin e-postası panelde birebir bulunamadı. Doğru yazarı sen seçersin; onaylayınca telefon yazara işlenir ve ALYA kitaplarını tanır. Emin değilsen "Geç".
+      </div>
+      {acik && veri.oneriler.map((o) => (
+        <div key={o.id} style={{ border: `1px solid ${THEME.border}`, background: THEME.panelBg, borderRadius: 8, padding: "9px 12px", marginTop: 8 }}>
+          <div style={{ fontSize: 13, color: THEME.textLight, fontWeight: 600 }}>{o.ad || "Adı yok"} <span style={{ color: THEME.textMuted, fontWeight: 400, fontSize: 12 }}>· {tel(o.telefon)}</span></div>
+          {o.kitaplar.length > 0 && <div style={{ fontSize: 11.5, color: THEME.textMuted, marginTop: 2 }}>ALYA'daki kitap: {o.kitaplar.join(", ")}</div>}
+          {o.adaylar.length === 0 && <div style={{ fontSize: 12, color: THEME.textMuted, marginTop: 6 }}>Panelde benzer bir yazar bulunamadı.</div>}
+          {o.adaylar.map((c) => (
+            <div key={c.yazarId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+              <div style={{ flex: "1 1 220px", minWidth: 0, fontSize: 12.5, color: THEME.textLight }}>
+                {c.ad} <span style={{ color: THEME.textMuted, fontSize: 11.5 }}>· benzerlik %{c.puan}{c.kitapEslesti ? " · kitap adı tuttu" : ""}{c.telefonVar ? " · telefonu zaten var" : ""}</span>
+                {c.kitaplar.length > 0 && <div style={{ fontSize: 11, color: THEME.textMuted }}>{c.kitaplar.join(", ")}</div>}
+              </div>
+              <Btn small disabled={busy || c.telefonVar} onClick={() => gonder(`${o.id}/onayla`, { yazarId: c.yazarId })}>Onayla</Btn>
+            </div>
+          ))}
+          <div style={{ marginTop: 8 }}>
+            <Btn small variant="ghost" disabled={busy} onClick={() => gonder(`${o.id}/gec`)}>Geç</Btn>
+          </div>
+        </div>
+      ))}
+      {acik && veri.toplam > veri.oneriler.length && <div style={{ fontSize: 11.5, color: THEME.textMuted, marginTop: 8 }}>İlk {veri.oneriler.length} öneri gösteriliyor; işledikçe diğerleri gelir.</div>}
+    </div>
+  );
+}
+
 // ============ N11 Eşleştirme Önerisi (18 Kas 2026, yönetim kararı) ============
 // N11'de ISBN/stok kodu bulunamazsa sistem artık ismen OTOMATİK eşleştirmez. Benzer ürünler burada
 // ÖNERİ olarak çıkar; eşleşme yalnız yöneticinin "onayla" demesiyle kaydedilir. Reddedilen öneri bir daha çıkmaz.
@@ -19088,6 +19149,7 @@ export default function AdminPanel() {
         {loadingAuthors && authors.length === 0 && <div style={{ color: THEME.textMuted, fontSize: 13 }}>Yükleniyor...</div>}
         {loadError && <div style={{ color: THEME.danger, fontSize: 13, marginBottom: 16 }}>{loadError}</div>}
         {view === "overview" && <Overview authors={authors} onSyncAll={syncAll} authFetch={authFetch} />}
+        {view === "authors" && !selected && <AlyaTelefonOnerileri authFetch={authFetch} flash={flash} />}
         {view === "authors" && !selected && <AuthorList authors={authors} onSelect={(id) => setSelectedId(id)} onAddClick={() => setShowAddModal(true)} onSetStatus={setAuthorStatus} showPassive={showPassive} onTogglePassive={togglePassive} />}
         {view === "authors" && selected && (
           <AuthorDetail
