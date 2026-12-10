@@ -19149,7 +19149,7 @@ export default function AdminPanel() {
         {loadingAuthors && authors.length === 0 && <div style={{ color: THEME.textMuted, fontSize: 13 }}>Yükleniyor...</div>}
         {loadError && <div style={{ color: THEME.danger, fontSize: 13, marginBottom: 16 }}>{loadError}</div>}
         {view === "overview" && <Overview authors={authors} onSyncAll={syncAll} authFetch={authFetch} />}
-        {view === "authors" && !selected && <AlyaTelefonOnerileri authFetch={authFetch} flash={flash} />}
+        {view === "authors" && !selected && <AlyaTelefonOnerileri authFetch={authFetch} flash={typeof flash === 'function' ? flash : () => {}} />}
         {view === "authors" && !selected && <AuthorList authors={authors} onSelect={(id) => setSelectedId(id)} onAddClick={() => setShowAddModal(true)} onSetStatus={setAuthorStatus} showPassive={showPassive} onTogglePassive={togglePassive} />}
         {view === "authors" && selected && (
           <AuthorDetail
