@@ -16871,8 +16871,10 @@ function MaliyetEditor({ book, onSave, flash }) {
   const [override, setOverride] = useState(book.baskiMaliyetOverride != null ? String(book.baskiMaliyetOverride) : "");
   const [saving, setSaving] = useState(false);
 
-  const formulMaliyet = sayfa ? (Number(sayfa) * (turu === "cocuk" ? 1.25 : 0.21) + 15) : null;
-  const etkinMaliyet = override !== "" ? Number(override) : formulMaliyet;
+  const KDV_CARPAN = 1.2; // sunucuyla ayni: cocuk = sayfa x 2.26 + 17, roman = sayfa x 0.21 + 15 (KDV haric); sonuc x 1.20
+  const formulHaric = sayfa ? (Number(sayfa) * (turu === "cocuk" ? 2.26 : 0.21) + (turu === "cocuk" ? 17 : 15)) : null;
+  const formulMaliyet = formulHaric != null ? formulHaric * KDV_CARPAN : null;
+  const etkinMaliyet = override !== "" ? Number(override) * KDV_CARPAN : formulMaliyet;
 
   const kaydet = async () => {
     setSaving(true);
@@ -16898,17 +16900,17 @@ function MaliyetEditor({ book, onSave, flash }) {
         <Field label="SAYFA SAYISI"><input style={inputStyle} value={sayfa} onChange={(e) => setSayfa(e.target.value.replace(/[^0-9]/g, ""))} placeholder="200" /></Field>
         <Field label="FORMÜL MALİYETİ">
           <div style={{ ...inputStyle, display: "flex", alignItems: "center", color: THEME.textMuted, fontFamily: FONT_MONO }}>
-            {formulMaliyet != null ? `${formulMaliyet.toFixed(2)}₺` : "—"}
+            {formulMaliyet != null ? `${formulHaric.toFixed(2)}₺ + KDV = ${formulMaliyet.toFixed(2)}₺` : "—"}
           </div>
         </Field>
       </div>
-      <Field label="İSTİSNA MALİYET (elle) — boş bırakılırsa formül kullanılır">
+      <Field label="İSTİSNA MALİYET (elle, KDV HARİÇ yazın) — boş bırakılırsa formül kullanılır">
         <input style={{ ...inputStyle, borderColor: override !== "" ? THEME.warn : undefined }} value={override}
           onChange={(e) => setOverride(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="örn. 80 (özel baskı maliyeti)" />
       </Field>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12 }}>
         <div style={{ fontSize: 12, color: THEME.cyan, fontFamily: FONT_MONO }}>
-          Etkin maliyet: {etkinMaliyet != null ? `${Number(etkinMaliyet).toFixed(2)}₺` : "—"}
+          Etkin maliyet (KDV dahil): {etkinMaliyet != null ? `${Number(etkinMaliyet).toFixed(2)}₺` : "—"}
           {override !== "" && <span style={{ color: THEME.warn, fontSize: 10, marginLeft: 8 }}>(istisna)</span>}
         </div>
         <Btn small disabled={saving} onClick={kaydet}>{saving ? "Kaydediliyor..." : "Kaydet"}</Btn>
